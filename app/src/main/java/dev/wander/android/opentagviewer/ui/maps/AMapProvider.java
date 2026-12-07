@@ -20,6 +20,7 @@ import com.amap.api.maps.model.LatLng;
 import com.amap.api.maps.model.LatLngBounds;
 import com.amap.api.maps.model.Marker;
 import com.amap.api.maps.model.MarkerOptions;
+import com.amap.api.maps.model.MyLocationStyle;
 import com.amap.api.maps.model.Polyline;
 import com.amap.api.maps.model.PolylineOptions;
 
@@ -432,10 +433,33 @@ public class AMapProvider implements IMapProvider {
         }
     }
 
+    /**
+     * 高德的定位图层该用哪种模式。
+     *
+     * <p>默认（{@link MyLocationStyle#LOCATION_TYPE_LOCATION_ROTATE}）会在<b>每一次</b>定位
+     * 更新时把镜头拉回蓝点并随设备旋转。定位每隔几秒就来一次，于是用户手指拖动地图想看
+     * 周边，没几秒又被拽回当前位置——这不是卡片重绘造成的，是定位图层本身的跟随行为。
+     *
+     * <p>{@link MyLocationStyle#LOCATION_TYPE_FOLLOW_NO_CENTER} 保留蓝点连续跟随真实位置，
+     * 但绝不移动镜头。想回到自己所在处时，用户点「我的位置」按钮，那条路径显式调用
+     * {@code animateCameraToMyLocation}，与本处的图层模式无关，仍然照常回中。
+     */
+    static int myLocationType() {
+        return MyLocationStyle.LOCATION_TYPE_FOLLOW_NO_CENTER;
+    }
+
     @Override
     public void setMyLocationEnabled(boolean enabled) {
         if (!this.isUsable()) return;
         try {
+            if (enabled) {
+                // Must be set before enabling: AMap picks its follow/centering behaviour when
+                // the location layer turns on, and changing the style later is not guaranteed
+                // to stop an already-running follow.
+                final MyLocationStyle style = new MyLocationStyle();
+                style.myLocationType(myLocationType());
+                this.aMap.setMyLocationStyle(style);
+            }
             this.aMap.setMyLocationEnabled(enabled);
         } catch (Exception e) {
             // Includes the SecurityException a revoked permission raises. The map is usable
